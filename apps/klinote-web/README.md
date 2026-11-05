@@ -12,12 +12,18 @@ always reachable. Copy is PAS and lives in
 
 ```bash
 npm run build
-netlify deploy --prod
+netlify deploy --prod --site 23f9c904-a146-464e-96eb-3d9db3fd15e0
 ```
 
-`netlify.toml` carries the build command, publish dir, and headers, so no
-linking step is needed. The site is linked to Netlify project
-`luminous-speculoos-4764fd`.
+`netlify.toml` carries the build command, publish dir, and headers, but it does
+**not** identify the site. **`--site` is mandatory.** There is no reliable local
+link for this folder, so a bare `netlify deploy --prod` drops into the
+interactive picker, and on 2026-10-27 that is how an NSE Swing Scanner build
+shipped to klinote.one and served the wrong product for nine days. The project
+is `klinote` (id `23f9c904-a146-464e-96eb-3d9db3fd15e0`, renamed from
+`luminous-speculoos-4764fd` on 2026-11-05), custom domain `klinote.one`, served
+as an SSR function. After any deploy, curl `https://klinote.one/` and assert the
+title starts with `Klinote`, then curl `/contact` and assert 200.
 
 ## The contact form
 
