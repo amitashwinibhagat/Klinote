@@ -16,12 +16,15 @@ jobs:
     # It must also be an arm64 runner: cargo builds the Rust engine for the
     # host, so an Intel runner cannot produce the arm64-only app.
     #
-    # The label is spelled `-arm64` deliberately. Bare `macos-26` has produced a
-    # job that fails in ~10 seconds with no steps at all — "a runner could not be
-    # found", which reads as a broken workflow when it is a label that never
-    # resolved. `macos-26-arm64` is the image GitHub actually publishes, and it
-    # states the architecture this job requires anyway.
-    runs-on: macos-26-arm64
+    # `macos-26` IS the arm64 image (github.com/actions/runner-images: "macOS 26
+    # Arm64 — macos-latest, macos-26 or macos-26-xlarge"; the Intel one is
+    # macos-26-intel). This used to say `macos-26-arm64`, which is the image's
+    # *name*, not a label: every run sat queued for exactly 24 hours with zero
+    # steps and was cancelled, so until 2026-12-03 this job had never run once —
+    # Rust, guards or Swift. A queued-then-cancelled run is a label that never
+    # resolved, not a passing build. An earlier note here said bare `macos-26`
+    # failed in ~10 s; that predates the image's general availability.
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
 
