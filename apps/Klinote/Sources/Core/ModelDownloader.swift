@@ -71,10 +71,10 @@ final class ModelDownloader: NSObject, ObservableObject, URLSessionDownloadDeleg
         string: "https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q3_K_S.gguf"
     )!
     /// ~1.89 GB. Ships on disk as quire.gguf — never the upstream filename.
-    static let noteExpectedSize: Int64 = 1_886_997_600
+    nonisolated static let noteExpectedSize: Int64 = 1_886_997_600
     /// SHA-256 of the pinned GGUF. Set from the published file, so a changed
     /// upstream or an error page cannot be loaded as the note model.
-    static let noteSHA256 = "0ce20058cc0ed6b6c9213bb383589327e458c12ffce0842fc96867042d669c75"
+    nonisolated static let noteSHA256 = "0ce20058cc0ed6b6c9213bb383589327e458c12ffce0842fc96867042d669c75"
 
     nonisolated static var noteFile: URL {
         modelsDirectory.appendingPathComponent("quire.gguf")
@@ -255,6 +255,65 @@ final class ModelDownloader: NSObject, ObservableObject, URLSessionDownloadDeleg
         guard let handle = try? FileHandle(forReadingFrom: url) else { return false }
         defer { try? handle.close() }
         return (try? handle.read(upToCount: 4)) == Data("GGUF".utf8)
+    }
+
+    /// The file identity the last full hash was computed over. A changed size,
+    /// modification date or inode means a different file, and it is hashed
+    /// again before llama.cpp may parse it.
+    private struct FileIdentity: Equatable {
+        let size: Int64
+        let modified: Date
+        let inode: UInt64
+    }
+
+    nonisolated(unsafe) private static var verifiedIdentity: FileIdentity?
+    nonisolated private static let verifyLock = NSLock()
+
+    nonisolated private static func identity(of url: URL) -> FileIdentity? {
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
+              let size = (attributes[.size] as? NSNumber)?.int64Value,
+              let modified = attributes[.modificationDate] as? Date,
+              let inode = (attributes[.systemFileNumber] as? NSNumber)?.uint64Value
+        else { return nil }
+        return FileIdentity(size: size, modified: modified, inode: inode)
+    }
+
+    /// Check the note model is the pinned file, immediately before it is used.
+    ///
+    /// The full SHA-256 used to be checked only when a download landed; every
+    /// later launch accepted `quire.gguf` on size and the four magic bytes.
+    /// That file is parsed by llama.cpp, a large C++ parser, so a same-size
+    /// replacement would have been parsed unchecked. Hashing ~1.9 GB takes
+    /// about a second on Apple Silicon and happens once per launch, and again
+    /// only if the file changes; the result is remembered by file identity.
+    ///
+    /// A file that fails is removed, so the app reports Quire as missing and
+    /// offers the download again rather than failing every note.
+    /// Must not be called on the main thread.
+    nonisolated static func verifyForUse(at url: URL = noteFile) throws {
+        verifyLock.lock()
+        defer { verifyLock.unlock() }
+
+        guard let current = identity(of: url), isPlausibleModel(at: url) else {
+            verifiedIdentity = nil
+            discard(url)
+            throw ModelDownloadError.notGGUF
+        }
+        if verifiedIdentity == current { return }
+
+        verifiedIdentity = nil
+        guard try sha256(of: url) == noteSHA256,
+              identity(of: url) == current // unchanged while it was being hashed
+        else {
+            discard(url)
+            throw ModelDownloadError.checksum
+        }
+        verifiedIdentity = current
+    }
+
+    nonisolated private static func discard(_ url: URL) {
+        try? FileManager.default.removeItem(at: url)
+        Task { @MainActor in ModelDownloader.shared.refresh() }
     }
 
     nonisolated static func sha256(of url: URL) throws -> String {

@@ -9,6 +9,12 @@
 import Foundation
 
 enum LocalLlm {
+    /// The engine id `scribe-llm` stamps on a Quire draft: the model file's
+    /// stem (`quire`) plus `-phlox`. See `crates/scribe-llm/src/main.rs`.
+    static func wrote(_ note: ClinicalNote) -> Bool {
+        note.engine.hasSuffix("-phlox")
+    }
+
     static var binary: URL? {
         Bundle.main.url(forAuxiliaryExecutable: "scribe-llm")
             ?? Bundle.main.bundleURL
@@ -24,12 +30,17 @@ enum LocalLlm {
         transcript: Transcript,
         template: TemplateSummary
     ) throws -> ClinicalNote {
-        guard let binary else {
-            throw KlinoteCoreError.engine("Quire is missing from the app.")
-        }
+        guard let binary else { throw QuireFailure.missingHelper }
         let model = ModelDownloader.noteFile
         guard FileManager.default.fileExists(atPath: model.path) else {
-            throw KlinoteCoreError.engine("Quire is not downloaded.")
+            throw QuireFailure.notDownloaded
+        }
+        // Integrity at use, not only at download: llama.cpp is about to parse
+        // this file. A failure removes it, so Settings offers the download again.
+        do {
+            try ModelDownloader.verifyForUse(at: model)
+        } catch {
+            throw QuireFailure.failedIntegrityCheck
         }
 
         let encoder = JSONEncoder()
@@ -77,14 +88,19 @@ enum LocalLlm {
         }
         if process.isRunning {
             process.terminate()
-            throw KlinoteCoreError.engine("Quire took too long.")
+            throw QuireFailure.timedOut
         }
         let data = outPipe.fileHandleForReading.readDataToEndOfFile()
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
-        let envelope = try decoder.decode(NoteEnvelope.self, from: data)
+        // No envelope at all means the helper died before answering (a crash,
+        // or killed by the system), which is a different fact from an error it
+        // reported.
+        guard let envelope = try? decoder.decode(NoteEnvelope.self, from: data) else {
+            throw QuireFailure.stoppedUnexpectedly
+        }
         guard envelope.ok, let note = envelope.note else {
-            throw KlinoteCoreError.engine(envelope.error ?? "Quire returned nothing.")
+            throw QuireFailure.from(helperError: envelope.error)
         }
         return note
     }

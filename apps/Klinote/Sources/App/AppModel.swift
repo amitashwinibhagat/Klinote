@@ -117,6 +117,12 @@ final class AppModel: ObservableObject {
     @Published var discipline = "psychology"
     @Published var templateId = "psychology"
     @Published var lastError: String?
+    /// Why Quire did not write the current draft of a consult, by encounter
+    /// id, when it was tried and failed. Absent when Quire was not tried (not
+    /// installed, or the paste path) or when it succeeded: the letterhead
+    /// must not guess a reason it does not have. In memory only — it explains
+    /// the draft on screen, and logs carry nothing about a session.
+    @Published var quireFailures: [String: QuireFailure] = [:]
     @Published var isFiling = false
     /// Whether the newest mutation of a session reached the encrypted store,
     /// keyed by encounter id. Set on every save attempt; read by the
@@ -1604,9 +1610,23 @@ final class AppModel: ObservableObject {
         template: TemplateSummary?,
         fallback: ClinicalNote
     ) async -> ClinicalNote {
-        if let template, LocalLlm.isReady,
-           let drafted = try? LocalLlm.draft(transcript: transcript, template: template) {
-            return drafted
+        let encounterID = fallback.encounterId
+        if let template, LocalLlm.isReady {
+            do {
+                let drafted = try LocalLlm.draft(transcript: transcript, template: template)
+                await MainActor.run { AppModel.shared.quireFailures[encounterID] = nil }
+                return drafted
+            } catch {
+                // Was `try?`: a damaged model, a timeout and a crash all fell
+                // through to another drafter with nothing said. The fallback
+                // still happens — a draft beats none — but the reason is kept
+                // for the letterhead. Only the mapped sentence is kept, never
+                // the helper's raw text (see QuireFailure).
+                let failure = error as? QuireFailure ?? .couldNotRun
+                await MainActor.run { AppModel.shared.quireFailures[encounterID] = failure }
+            }
+        } else {
+            await MainActor.run { AppModel.shared.quireFailures[encounterID] = nil }
         }
         if let template,
            let drafted = await NoteDrafter.draft(

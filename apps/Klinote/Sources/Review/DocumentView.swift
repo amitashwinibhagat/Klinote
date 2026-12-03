@@ -210,9 +210,19 @@ struct ProvisionanceLine: View {
         model.documentTemplates.contains { $0.id == note.templateId }
     }
 
+    /// Set only when Quire was actually tried on this consult and failed, so
+    /// it is a reason the app has, not one it is guessing (see below). A draft
+    /// Quire did write never shows one.
+    private var quireFailure: QuireFailure? {
+        LocalLlm.wrote(note) ? nil : model.quireFailures[note.encounterId]
+    }
+
     /// A letter written by the built-in rules is a rough draft, and saying so
     /// is more useful than letting the clinician discover it.
     private var engineLine: String {
+        if let quireFailure {
+            return quireFailure.sentence
+        }
         if note.wasWrittenByRules {
             // A rule-based *note* used to read exactly like a model-written one:
             // only documents admitted it. So the note a clinician actually signs
@@ -234,7 +244,7 @@ struct ProvisionanceLine: View {
             Text(engineLine)
                 .font(KlinoteFont.label())
                 .foregroundStyle(
-                    note.wasWrittenByRules && isDocument
+                    quireFailure != nil || (note.wasWrittenByRules && isDocument)
                         ? KlinoteColor.caution
                         : KlinoteColor.tertiary
                 )
