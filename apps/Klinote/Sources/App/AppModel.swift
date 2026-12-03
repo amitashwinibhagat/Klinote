@@ -1502,7 +1502,7 @@ final class AppModel: ObservableObject {
         do {
             let audioData = try vault.unsealAudio(id: id)
             let url = FileManager.default.temporaryDirectory
-                .appendingPathComponent("klinote-retry-\(id).wav")
+                .appendingPathComponent("\(TemporaryAudio.retryPrefix)\(id).wav")
             try audioData.write(to: url, options: .atomic)
             temporaryURL = url
             retryingRecoveryID = id

@@ -3,8 +3,9 @@
 //
 // Live capture with AVAudioEngine. Audio is written to a temporary WAV that
 // the engine transcribes in one shot. Pause actually pauses the engine — a
-// paused strip must mean the microphone is not writing. The file is deleted
-// after the draft is produced.
+// paused strip must mean the microphone is not writing. The file is plaintext.
+// It is deleted after the draft is produced and on a normal quit; a crash
+// leaves it for the next launch's TemporaryAudio.sweepLeftovers.
 //
 
 import AVFoundation
@@ -75,7 +76,7 @@ final class Recorder: ObservableObject {
         let sampleRate = format.sampleRate
 
         let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("klinote-recording-\(UUID().uuidString).wav")
+            .appendingPathComponent("\(TemporaryAudio.recordingPrefix)\(UUID().uuidString).wav")
 
         let settings: [String: Any] = [
             AVFormatIDKey: Int(kAudioFormatLinearPCM),

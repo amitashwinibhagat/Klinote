@@ -10,7 +10,7 @@ Australian Privacy Act or any other regime is a separate assessment that has
 
 | Data | Where it lives | Notes |
 |---|---|---|
-| Audio | A temporary WAV in the app's container while the note is written; deleted after success. On a failed capture, sealed into the recovery vault for up to 24 hours. | Never uploaded. The vault's audio is AES-GCM sealed. |
+| Audio | A temporary WAV in the app's container while the session is recorded and the note is written. **This file is not encrypted.** Deleted after a successful note, on a handled failure, and on a normal quit. If the app crashes, is force-quit or loses power mid-session, the file survives until the next launch, which deletes it before anything can record (`TemporaryAudio.sweepLeftovers`). On a failed capture, the audio is sealed into the recovery vault for up to 24 hours, and a retry unseals a temporary plaintext copy that the same rules remove. | Never uploaded. The vault's audio is AES-GCM sealed. Between a crash and the next launch, the session exists in plaintext in the container. Writing the capture encrypted from the first buffer would close that window; it is not built. |
 | Recovery words | The recovery vault (`Recovery/*.segments`, sealed) | When recognition succeeded but drafting failed, the timed segments are kept sealed so a retry does not re-run the microphone. Removed after a successful retry, an explicit discard, or 24 hours. |
 | Transcript | SQLite (`transcripts.json`) in the local app database | Contains clinical content. |
 | Note | SQLite (`notes.json`) in the local app database | Contains clinical content and template structure. |

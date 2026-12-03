@@ -135,6 +135,8 @@ targets:
       # It is compiled in so its promises are testable headless — the same
       # reasoning as Sources/Domain.
       - path: Sources/Core/CaptureVault.swift
+      # The launch sweep for plaintext temp audio: pure Foundation, same reason.
+      - path: Sources/Core/TemporaryAudio.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: one.klinote.mac.tests

@@ -107,6 +107,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // First, before anything can record: remove plaintext session audio a
+        // crashed or force-quit run left in tmp/. See TemporaryAudio.sweepLeftovers.
+        TemporaryAudio.sweepLeftovers()
+
         // Decide the activation policy once, here.
         //
         // This used to start as .accessory and flip to .regular when the window
