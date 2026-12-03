@@ -1,11 +1,55 @@
 name: ci
 
+# What triggers this, and what does not. Every run is a macOS machine for
+# 2-3 minutes (12 on a cold cache). GitHub does not bill a public repository
+# for standard runners, but runs that test nothing still queue, and a private
+# repository would pay for macOS minutes at a premium rate.
+#
+# - main only, plus pull requests. Pushing a tag (a release) used to start a
+#   second identical run of the commit main had just tested.
+# - Changes that cannot affect a check are ignored: prose (*.md, docs/), the
+#   marketing site (it has site.yml), and the other workflows. This is an
+#   ignore list on purpose: a path forgotten here costs a needless run, where a
+#   path forgotten from an allow list would silently skip a needed one. The
+#   checks do read templates/ (include_str!) and fixtures/ (store tests), and
+#   the guard scripts only mention DESIGN.md in comments.
 on:
   push:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "apps/klinote-web/**"
+      - ".github/workflows/site.yml"
+      - ".github/workflows/build-app.yml"
+      - ".github/FUNDING.yml"
+      - ".gitignore"
+      - "LICENSE"
+      - "NOTICE"
   pull_request:
+    # Same list as above. Written out twice rather than as a YAML anchor: a
+    # workflow GitHub cannot parse does not fail, it just never runs.
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "apps/klinote-web/**"
+      - ".github/workflows/site.yml"
+      - ".github/workflows/build-app.yml"
+      - ".github/FUNDING.yml"
+      - ".gitignore"
+      - "LICENSE"
+      - "NOTICE"
+
+# A newer push to the same branch makes the older run's answer irrelevant.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
+    # A normal run takes 2-3 minutes, 12 on a cold cache. Without a cap a hung
+    # xcodebuild would hold the machine for GitHub's default of six hours.
+    timeout-minutes: 30
     # macos-26, not macos-15: the app uses Apple's Foundation Models, which
     # ships with the macOS 26 SDK. On an older image the Swift job fails with
     # "No such module 'FoundationModels'" before it can run a single test. The

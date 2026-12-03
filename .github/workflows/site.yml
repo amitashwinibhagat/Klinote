@@ -8,6 +8,7 @@ name: site
 
 on:
   push:
+    branches: [main]
     paths:
       - "apps/klinote-web/**"
       - ".github/workflows/site.yml"
@@ -16,8 +17,14 @@ on:
       - "apps/klinote-web/**"
       - ".github/workflows/site.yml"
 
+concurrency:
+  group: site-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   site:
+    # Normally under a minute.
+    timeout-minutes: 10
     runs-on: ubuntu-latest
     defaults:
       run:
