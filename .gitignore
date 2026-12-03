@@ -43,6 +43,12 @@ xcuserdata/
 # the earlier go-to-market removal. It lives on this machine, not on GitHub.
 docs/marketing/collateral/
 
+# The engineering and commercial audit (2026-12). Same boundary: it describes
+# open security findings in detail (how to abuse the contact form, among
+# others) and pricing strategy, neither of which belongs in a public repository
+# until the findings are fixed. It lives on this machine.
+/audit/
+
 # Python caches anywhere, not only under scripts/
 __pycache__/
 *.pyc
