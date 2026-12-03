@@ -1,0 +1,48 @@
+name: site
+
+# The marketing site is outside ./scripts/gate.sh and ci.yml by design — it is
+# a separate app with its own toolchain. It is also the only code in this
+# repository reachable from the internet, so it gets its own gate. Before this
+# existed, the deployed site carried six critical advisories (including a
+# reflected XSS in @tanstack/react-start) and nothing noticed.
+
+on:
+  push:
+    paths:
+      - "apps/klinote-web/**"
+      - ".github/workflows/site.yml"
+  pull_request:
+    paths:
+      - "apps/klinote-web/**"
+      - ".github/workflows/site.yml"
+
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/klinote-web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          # Matches NODE_VERSION in netlify.toml: test what Netlify builds.
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/klinote-web/package-lock.json
+
+      # ci, not install: the lockfile is the build, not a suggestion.
+      - run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Build
+        run: npm run build
+
+      # Production dependencies only. Dev tooling (build-time tar/glob) is not
+      # shipped to visitors, and failing deploys on unfixable transitive dev
+      # advisories trains people to bypass the gate.
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high

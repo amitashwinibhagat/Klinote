@@ -28,3 +28,12 @@
   [headers.values]
     Referrer-Policy = "strict-origin-when-cross-origin"
     Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=()"
+    X-Frame-Options = "DENY"
+    # Matches what the built page loads, checked against `vite preview` output:
+    # TanStack Start hydrates with inline <script> blocks (no nonce support
+    # here, hence 'unsafe-inline'), motion/React set inline styles, images are
+    # hot-linked from qclay.design, the contact form posts to a same-origin
+    # server function. Resend and Netlify Blobs are called server-side, so
+    # they do not belong in connect-src. Adding a new external host means
+    # editing this line, on purpose.
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://qclay.design; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'self'; object-src 'none'"
