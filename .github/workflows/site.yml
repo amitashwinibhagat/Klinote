@@ -38,6 +38,20 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
+      # Pages get their CSP from src/security-headers.ts (the SSR function);
+      # static files get it from netlify.toml, which Netlify does not apply to
+      # function responses. Two copies, so check they agree.
+      - name: CSP matches in netlify.toml and the server
+        run: |
+          node -e '
+            const fs = require("fs");
+            const toml = fs.readFileSync("netlify.toml", "utf8").match(/Content-Security-Policy = "([^"]+)"/);
+            const ts = fs.readFileSync("src/security-headers.ts", "utf8").match(/contentSecurityPolicy =\s*"([^"]+)"/);
+            if (!toml || !ts) { console.error("::error::could not find the CSP in both files"); process.exit(1); }
+            if (toml[1] !== ts[1]) { console.error("::error::CSP differs between netlify.toml and src/security-headers.ts"); process.exit(1); }
+            console.log("CSP identical in both places");
+          '
+
       - name: Build
         run: npm run build
 

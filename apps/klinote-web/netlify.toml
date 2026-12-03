@@ -21,19 +21,20 @@
   [headers.values]
     Content-Type = "application/manifest+json"
 
-# The page has no forms that need device permissions and no reason to leak a
-# referrer to the image host. HSTS and nosniff are Netlify defaults.
+# Security headers for STATIC FILES ONLY.
+#
+# Netlify does not apply these to responses from the SSR function, and every
+# HTML page here comes from the SSR function. Until 2026-12-03 that meant the
+# pages carried none of them (only HSTS, which Netlify adds itself); this block
+# reached /og.png and the fonts, nothing a visitor reads. The pages get their
+# headers from src/server.ts → src/security-headers.ts, which is the source of
+# truth. site.yml fails if the CSP below and the one there differ.
 [[headers]]
   for = "/*"
   [headers.values]
     Referrer-Policy = "strict-origin-when-cross-origin"
     Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=()"
     X-Frame-Options = "DENY"
-    # Matches what the built page loads, checked against `vite preview` output:
-    # TanStack Start hydrates with inline <script> blocks (no nonce support
-    # here, hence 'unsafe-inline'), motion/React set inline styles, images are
-    # hot-linked from qclay.design, the contact form posts to a same-origin
-    # server function. Resend and Netlify Blobs are called server-side, so
-    # they do not belong in connect-src. Adding a new external host means
-    # editing this line, on purpose.
+    X-Content-Type-Options = "nosniff"
+    # Reasoning for each directive: src/security-headers.ts.
     Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://qclay.design; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'self'; object-src 'none'"
