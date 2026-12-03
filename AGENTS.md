@@ -125,12 +125,18 @@ The marketing site is a separate app with its own toolchain; nothing in
 cd apps/klinote-web
 npm run typecheck                      # tsc, part of the build
 npm run build                          # emits dist/client and the SSR function
-netlify deploy --prod                  # netlify.toml carries build + publish
+netlify deploy --prod --site 23f9c904-a146-464e-96eb-3d9db3fd15e0   # --site is mandatory
 npm run enquiries                      # read stored contact enquiries
 ```
 
+**Never run a bare `netlify deploy --prod`.** `netlify.toml` does not identify
+the site, so the CLI drops into an interactive picker; on 2026-10-27 that put a
+different product on klinote.one for nine days. After any deploy, check that
+`https://klinote.one/` has a title starting `Klinote` and `/contact` returns 200.
+See `apps/klinote-web/README.md`.
+
 Env changes do not reach the deployed function until the next deploy, so
-`netlify env:set` is always followed by `netlify deploy --prod`. Contact
+`netlify env:set` is always followed by a `--site` deploy as above. Contact
 notification is configured with `RESEND_API_KEY`, `CONTACT_TO` and
 `CONTACT_FROM`; see `apps/klinote-web/README.md`.
 
