@@ -139,9 +139,10 @@ async function notify(data: ContactInput): Promise<'sent' | 'skipped' | 'failed'
 /**
  * Stores an enquiry in Netlify Blobs, then tries to announce it.
  *
- * Read what arrived with `npm run enquiries`, or:
- *   netlify blobs:list klinote-contact
- *   netlify blobs:get klinote-contact <key>
+ * Read what arrived with `npm run enquiries`, or, with the site pinned (the
+ * blobs commands have no --site flag and otherwise read the linked project):
+ *   NETLIFY_SITE_ID=23f9c904-a146-464e-96eb-3d9db3fd15e0 netlify blobs:list klinote-contact
+ *   NETLIFY_SITE_ID=23f9c904-a146-464e-96eb-3d9db3fd15e0 netlify blobs:get klinote-contact <key>
  */
 export const submitContact = createServerFn({ method: 'POST' })
   .validator((input: unknown): ContactInput => {

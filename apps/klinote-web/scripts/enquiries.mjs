@@ -9,8 +9,17 @@ import { execFileSync } from 'node:child_process'
 
 const STORE = 'klinote-contact'
 
+// The site is pinned, for the same reason deploys take --site. `blobs:*` has
+// no --site flag and reads whichever project this folder is linked to — and
+// on 2026-12-03 that was nse-swing-scanner, whose klinote-contact store is
+// empty. So this printed "No enquiries." while klinote's own store held them.
+// NETLIFY_SITE_ID is the CLI's override; set it in the environment to read a
+// different site on purpose.
+const KLINOTE_SITE_ID = '23f9c904-a146-464e-96eb-3d9db3fd15e0'
+const env = { ...process.env, NETLIFY_SITE_ID: process.env.NETLIFY_SITE_ID || KLINOTE_SITE_ID }
+
 function cli(args) {
-  return execFileSync('netlify', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+  return execFileSync('netlify', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env })
 }
 
 let listing
