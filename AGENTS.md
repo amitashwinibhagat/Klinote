@@ -17,8 +17,13 @@ traceable to what was said. Nothing leaves the Mac.
   strip, review window with evidence margin, settings. Builds and launches.
 - **Status:** speech recognition is the system's `SpeechAnalyzer` (Klinote ships
   no speech model; macOS may fetch its asset once), SQLCipher at rest, Quire on
-  device, sandboxed and notarized. Latest release is v0.1.7. Concierge validation is still outstanding, now recast to
-  therapists (`docs/product/PRODUCT-TRUTH.md`).
+  device, sandboxed and notarized. Latest published release is v0.1.7.
+  **0.1.8** (build 9) was built, signed and notarized on 2026-12-03 and sits in
+  `dist/` unpublished: the site and GitHub still offer 0.1.7. A recording with a
+  real microphone through the sandboxed app has still never been done; that is
+  the next check, before 0.1.8 is published and before recruiting. Concierge
+  validation is still outstanding, now recast to therapists
+  (`docs/product/PRODUCT-TRUTH.md`).
 - **Marketing site:** `apps/klinote-web/` — the public page at
   [klinote.one](https://klinote.one). TanStack Start on Netlify, a separate
   surface with a separate deploy. It is the only code in this repository allowed
@@ -118,15 +123,36 @@ xcodebuild -project Klinote.xcodeproj -scheme Klinote \
   -configuration Release -derivedDataPath /tmp/klinote-dd build CODE_SIGNING_ALLOWED=NO
 ```
 
+**Releasing.** `scripts/release.sh` builds, signs and notarizes in one go, but
+needs full Xcode, and the release Mac currently has Command Line Tools only.
+The working path since 0.1.8 splits it: GitHub builds, this Mac signs.
+
+```bash
+# bump MARKETING_VERSION and CURRENT_PROJECT_VERSION in apps/Klinote/project.yml, commit, push
+gh workflow run build-app.yml && gh run watch <id>      # unsigned Release build on macos-26
+gh run download <id> -n Klinote-unsigned -D /tmp/kl-ci
+NOTARY_PROFILE=klinote scripts/sign-ci-build.sh /tmp/kl-ci/Klinote-unsigned.zip
+#   -> dist/Klinote-<version>.zip, notarized, stapled, Gatekeeper-checked
+```
+
+The certificate (Developer ID, DataDab LLP, team `THC77ZVYVB`) and the notary
+profile `klinote` never leave this Mac; CI holds no signing secrets. The script
+mirrors the shipped signature (helper: runtime + timestamp, no entitlements;
+app: the same plus `Klinote.entitlements`) and stops at the first check that
+fails. Publishing (a GitHub release, the site's download link) is a separate,
+deliberate step.
+
 The marketing site is a separate app with its own toolchain; nothing in
-`./scripts/gate.sh` touches it.
+`./scripts/gate.sh` touches it. Its gate is `.github/workflows/site.yml`:
+`npm ci`, typecheck, build, a check that the two copies of the CSP agree, and
+`npm audit --omit=dev --audit-level=high`.
 
 ```bash
 cd apps/klinote-web
 npm run typecheck                      # tsc, part of the build
 npm run build                          # emits dist/client and the SSR function
 netlify deploy --prod --site 23f9c904-a146-464e-96eb-3d9db3fd15e0   # --site is mandatory
-npm run enquiries                      # read stored contact enquiries
+npm run enquiries                      # read stored contact enquiries (site is pinned inside)
 ```
 
 **Never run a bare `netlify deploy --prod`.** `netlify.toml` does not identify
@@ -174,6 +200,9 @@ Rules, mechanical:
   reads — not `~/Library/Preferences`.
 - `./scripts/check-wired.sh` (in the gate and in CI) fails if a Domain type
   that Tests mention has no call site in the app.
+- A CI run that is green proves nothing until you have seen its steps run. Read
+  `gh run view <id>` for step results and, for tests, the counts in the log
+  (`Executed N tests`). A run that was queued and then cancelled ran nothing.
 - After `cp` / `mv` / `rm`, read the destination. After `defaults`, `plutil -p`
   the container plist. Never `echo` success as a separate command.
 
@@ -297,6 +326,34 @@ trusting the response. Two rules came out of it:
   The global file's `publish` was leaking the home directory into unrelated
   deploys; that key is deliberately absent there. Keep project config in the
   project's own `netlify.toml`.
+- **This folder is linked to the wrong Netlify project.** From the repo root,
+  `netlify status` reports `nse-swing-scanner`. Deploys take `--site`; the
+  `blobs:*` commands have no `--site` flag, so they need
+  `NETLIFY_SITE_ID=23f9c904-a146-464e-96eb-3d9db3fd15e0` in the environment, or
+  they read the other project's empty store. `npm run enquiries` pins it
+  itself; until 2026-12-03 it did not, and printed "No enquiries." regardless.
+- **The site's security headers come from the server, not `netlify.toml`.**
+  Netlify applies `[[headers]]` to static files only; every page is an SSR
+  function response. `src/security-headers.ts` is the source of truth, applied
+  in `src/server.ts`. `netlify.toml` keeps a copy for static files and
+  `site.yml` fails if the CSPs differ. Check a change with
+  `curl -sI https://klinote.one/`, not `/og.png`.
+- **Do not add `src/start.ts` to the site to set headers or middleware.** When
+  it exists, its `requestMiddleware` replaces TanStack Start's default CSRF
+  middleware for server functions, which would unprotect the contact form. If
+  it is ever needed, add `createCsrfMiddleware` to it explicitly and check that
+  a cross-origin POST to `/_serverFn/…` still returns 403.
+- **CI runs on `macos-26`, the arm64 image.** `macos-26-arm64` is the image's
+  name, not a label: with it, every run sat queued for 24 hours and was
+  cancelled, so until 2026-12-03 CI had never run at all. A
+  queued-then-cancelled run means the label did not resolve; it is not a pass.
+- **Recordings start as plaintext WAVs in the container's `tmp/`.**
+  `TemporaryAudio.sweepLeftovers()` deletes any left by a crash, first thing at
+  launch. A new temporary audio file must use a prefix from `TemporaryAudio`, or
+  the sweep will not find it.
+- **Never show or log `scribe-llm`'s raw error text.** One of its errors quotes
+  up to 180 characters of the model's output, which comes from the session.
+  Map it through `QuireFailure` (`Sources/Domain/QuireFailure.swift`).
 - **Netlify Forms is not used here, and should not be reintroduced.** It
   returned success while discarding browser submissions. The site owns its
   submission path instead. `apps/klinote-web/README.md` has the full account.
