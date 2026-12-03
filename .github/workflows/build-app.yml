@@ -1,0 +1,58 @@
+name: build-app
+
+# Builds Klinote.app (Release, arm64) UNSIGNED and uploads it as an artifact.
+#
+# Why this exists: a release needs full Xcode to build and the DataDab
+# Developer ID to sign, and those have not always been on the same Mac. GitHub's
+# macos-26 image has Xcode; the signing certificate and the notarization
+# credentials never leave the release Mac. So this builds, and
+# scripts/sign-ci-build.sh signs, notarizes and staples locally — the same
+# signature scripts/release.sh produces. No secrets are given to CI.
+#
+# Manual only. The artifact is an unsigned app: Gatekeeper refuses it as
+# downloaded, and it is not a release until it has been signed locally.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install XcodeGen
+        run: command -v xcodegen >/dev/null || brew install xcodegen
+
+      # CODE_SIGNING_ALLOWED=NO: Xcode signs nothing, and the pre-build script
+      # skips signing scribe-llm (it only signs when signing is allowed).
+      - name: Build Klinote.app (Release, arm64, unsigned)
+        run: |
+          cd apps/Klinote
+          xcodegen generate
+          xcodebuild \
+            -project Klinote.xcodeproj \
+            -scheme Klinote \
+            -configuration Release \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            ARCHS=arm64 \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+          app="$RUNNER_TEMP/dd/Build/Products/Release/Klinote.app"
+          test -x "$app/Contents/MacOS/Klinote"
+          test -x "$app/Contents/MacOS/scribe-llm"
+          # The dylib trap from AGENTS.md: the bundle must not point into target/.
+          if otool -L "$app/Contents/MacOS/Klinote" | grep -q 'target/'; then
+            echo "::error::Klinote links a library from target/ — the dylib was linked, not the .a"
+            exit 1
+          fi
+          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/Klinote-unsigned.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Klinote-unsigned
+          path: ${{ runner.temp }}/Klinote-unsigned.zip
+          retention-days: 3
