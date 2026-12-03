@@ -342,6 +342,13 @@ trusting the response. Two rules came out of it:
   middleware for server functions, which would unprotect the contact form. If
   it is ever needed, add `createCsrfMiddleware` to it explicitly and check that
   a cross-origin POST to `/_serverFn/…` still returns 403.
+- **What starts CI, and what does not.** `ci.yml` runs on pushes to `main` and
+  on pull requests, never on tag pushes, and skips changes that cannot affect a
+  check: `*.md`, `docs/`, the site, the other workflows, `LICENSE`, `NOTICE`,
+  `.gitignore`. `site.yml` runs only for `apps/klinote-web/`. A new directory
+  that a test or guard reads is covered automatically; a new prose-only
+  directory should be added to the ignore list. Superseded runs on the same
+  branch are cancelled, and every job has a time cap.
 - **CI runs on `macos-26`, the arm64 image.** `macos-26-arm64` is the image's
   name, not a label: with it, every run sat queued for 24 hours and was
   cancelled, so until 2026-12-03 CI had never run at all. A
