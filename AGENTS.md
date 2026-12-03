@@ -17,11 +17,10 @@ traceable to what was said. Nothing leaves the Mac.
   strip, review window with evidence margin, settings. Builds and launches.
 - **Status:** speech recognition is the system's `SpeechAnalyzer` (Klinote ships
   no speech model; macOS may fetch its asset once), SQLCipher at rest, Quire on
-  device, sandboxed and notarized. Latest published release is v0.1.7.
-  **0.1.8** (build 9) was built, signed and notarized on 2026-12-03 and sits in
-  `dist/` unpublished: the site and GitHub still offer 0.1.7. A recording with a
-  real microphone through the sandboxed app has still never been done; that is
-  the next check, before 0.1.8 is published and before recruiting. Concierge
+  device, sandboxed and notarized. Latest release is **v0.1.8** (build 9,
+  2026-12-03), published on GitHub and linked from the site. A quick check with
+  a real microphone through the installed app worked; a full session has not
+  been run yet, and should be before recruiting. Concierge
   validation is still outstanding, now recast to therapists
   (`docs/product/PRODUCT-TRUTH.md`).
 - **Marketing site:** `apps/klinote-web/` — the public page at

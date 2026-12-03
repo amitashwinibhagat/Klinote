@@ -1,6 +1,6 @@
 # Product Truth — Local Clinical Scribe
 
-Last updated: 2026-10-21 · Verified against: Klinote 0.1.7 (notarized)
+Last updated: 2026-12-03 · Verified against: Klinote 0.1.8 (notarized)
 
 This document is the single source of truth for what this product **is**, what
 it **does today**, and what may be **claimed externally**. If marketing copy,
@@ -32,7 +32,7 @@ was said and every draft requiring human review before it enters the record.
 | Do not claim | Why |
 |---|---|
 | "Accurate" / "clinically validated" | No clinical evaluation has been performed. Accuracy has been tested on synthetic fixtures only. |
-| "Works with your dictation/audio" | Speech recognition is the system's `SpeechAnalyzer`; Klinote ships no model and makes no request for it, though macOS may fetch its asset once. A real consult through the *sandboxed* app with a real microphone has not been verified (dev Mac defaulted to BlackHole). |
+| "Works with your dictation/audio" | Speech recognition is the system's `SpeechAnalyzer`; Klinote ships no model and makes no request for it, though macOS may fetch its asset once. With a real microphone through the installed, sandboxed app (0.1.8), a **quick check by the founder worked** on 2026-12-03. A full session has not been run, and nothing about recognition quality on real speech has been measured; that is what the validation sprint measures. (Earlier, the dev Mac defaulted to BlackHole, which is why this went unchecked.) |
 | "Saves you X minutes per patient" | Not measured on real encounters yet. This is exactly what the validation sprint measures. |
 | "HIPAA / GDPR compliant" | Not assessed. Strong privacy *posture* is not a determination. |
 | "Integrates with Epic / Cerner / your EHR" | No EHR integration exists. Today the output is Markdown/JSON for copy-paste. |
